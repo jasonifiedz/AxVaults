@@ -119,17 +119,25 @@ public class VaultSelector {
 
                 final GuiItem guiItem = new GuiItem(it);
                 guiItem.setAction(event -> {
+                    // Re-resolve the vault by id at click time. The Vault instance captured
+                    // when this item was built can be orphaned if vaultMap is rebuilt
+                    // between item population and the click (each getItemOfVault call
+                    // submits its own load, and a stale capture would silently swallow
+                    // any items the player deposits).
+                    Vault current = vaultPlayer.getVault(num);
+                    if (current == null) return;
+
                     if (event.isShiftClick()) {
                         if (!player.hasPermission("axvaults.itempicker")) {
                             MESSAGEUTILS.sendLang(event.getWhoClicked(), "no-permission");
                             return;
                         }
-                        new ItemPicker().open(player, vault, gui.getCurrentPageNum(), 1);
+                        new ItemPicker().open(player, current, gui.getCurrentPageNum(), 1);
                         return;
                     }
 
                     MESSAGEUTILS.sendLang(event.getWhoClicked(), "vault.opened", replacements);
-                    vault.open(player);
+                    current.open(player);
                 });
                 consumer.accept(guiItem);
             } else {

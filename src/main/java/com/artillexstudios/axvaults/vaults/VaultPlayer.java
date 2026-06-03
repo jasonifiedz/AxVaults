@@ -23,7 +23,8 @@ import static com.artillexstudios.axvaults.AxVaults.CONFIG;
 public class VaultPlayer {
     private final UUID uuid;
     private final ConcurrentHashMap<Integer, Vault> vaultMap = new ConcurrentHashMap<>();
-    private boolean loaded = false;
+    private volatile boolean loaded = false;
+    private volatile boolean loading = false;
 
     public VaultPlayer(UUID uuid) {
         this.uuid = uuid;
@@ -37,9 +38,26 @@ public class VaultPlayer {
         return loaded;
     }
 
-    public void load() {
-        AxVaults.getDatabase().loadVaults(this);
-        loaded = true;
+    public synchronized void load() {
+        if (loaded || loading) return;
+        loading = true;
+        try {
+            AxVaults.getDatabase().loadVaults(this);
+        } catch (RuntimeException ex) {
+            loading = false;
+            throw ex;
+        }
+        // Defer the loaded flag flip via runSync. SQLite.loadVaults queues vault
+        // constructions through ThreadUtils.runSync, and the main-thread runSync
+        // queue is FIFO — so this flip is guaranteed to run after every queued
+        // `new Vault(...)` task has populated vaultMap. MySQL.loadVaults builds
+        // vaults synchronously on the loader thread, so by the time this flip
+        // runs (next tick) those vaults are also in vaultMap. Either way,
+        // isLoaded() == true now implies vaultMap is fully populated.
+        ThreadUtils.runSync(() -> {
+            loaded = true;
+            loading = false;
+        });
     }
 
     public void load(CompletableFuture<VaultPlayer> cf) {

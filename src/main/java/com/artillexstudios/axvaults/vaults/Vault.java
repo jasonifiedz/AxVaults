@@ -120,7 +120,7 @@ public class Vault implements InventoryHolder {
         }
 
         changed.set(true);
-        if (vaultPlayer.getRows() != storage.getSize()) {
+        if (vaultPlayer.getRows() * 9 != storage.getSize()) {
             reload();
         }
         player.openInventory(storage);

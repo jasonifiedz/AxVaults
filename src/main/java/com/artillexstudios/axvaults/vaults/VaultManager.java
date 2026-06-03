@@ -23,9 +23,11 @@ public class VaultManager {
     }
 
     public static void loadPlayer(@NotNull OfflinePlayer offlinePlayer) {
-        if (players.containsKey(offlinePlayer.getUniqueId())) return;
-
-        VaultPlayer vaultPlayer = new VaultPlayer(offlinePlayer.getUniqueId());
+        // Insert into the players map so subsequent getPlayer() calls reuse this
+        // instance instead of creating a parallel one. Without the put, the join
+        // prewarm loaded an orphan VaultPlayer that was never used.
+        VaultPlayer vaultPlayer = players.computeIfAbsent(offlinePlayer.getUniqueId(), VaultPlayer::new);
+        if (vaultPlayer.isLoaded()) return;
         AxVaults.getThreadedQueue().submit(vaultPlayer::load);
     }
 
